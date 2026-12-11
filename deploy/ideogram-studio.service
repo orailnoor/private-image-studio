@@ -1,0 +1,18 @@
+# systemd user service (paths assume the folder is ~/ideogram-studio; edit them):  mkdir -p ~/.config/systemd/user && cp this file there, edit the paths, then
+#   systemctl --user daemon-reload && systemctl --user enable --now ideogram-studio
+#   loginctl enable-linger $USER      # keep it running when you are logged out
+[Unit]
+Description=Ideogram Studio
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/ideogram-studio
+Environment=PYTHONPATH=%h/ideogram-studio
+# Put a password in an env file only you can read:  echo 'IDEOGRAM_TOKEN=...' > ~/.config/ideogram-studio.env; chmod 600 it
+EnvironmentFile=-%h/.config/ideogram-studio.env
+ExecStart=%h/ideogram-studio/venv/bin/python -m ideogram_studio --no-browser
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.ideogram.studio</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@ROOT@/venv/bin/python</string>
+    <string>-m</string><string>ideogram_studio</string>
+    <string>--root</string><string>@ROOT@</string>
+    <string>--no-browser</string>
+    <string>--log-file</string><string>@ROOT@/studio.log</string>
+  </array>
+  <key>WorkingDirectory</key><string>@APP@</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key><string>@APP@</string>
+@TOKEN_ENV@  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>@ROOT@/studio.out.log</string>
+  <key>StandardErrorPath</key><string>@ROOT@/studio.err.log</string>
+</dict>
+</plist>

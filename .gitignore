@@ -1,0 +1,27 @@
+# Everything setup installs lives inside the folder; none of it belongs in git.
+/.tools/
+/venv/
+/ComfyUI/
+/.setup-complete
+/.cpu-mode
+# Logs, gallery and local state
+*.log
+/studio.out
+/output/
+# Python / editor
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.DS_Store
+._*
+.idea/
+.vscode/
+# Never commit secrets or model files
+.env
+*.token
+*.gguf
+*.safetensors
+*.ckpt
+*.pt

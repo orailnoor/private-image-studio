@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ideogram-studio"
+version = "1.0.0"
+description = "A browser UI and local API in front of ComfyUI for Ideogram 4.6 (create, edit, mask, reference images)"
+requires-python = ">=3.9"
+dependencies = ["aiohttp>=3.9"]
+
+[project.optional-dependencies]
+thumbnails = ["pillow"]
+
+[project.scripts]
+ideogram-studio = "ideogram_studio.__main__:main"
+
+[tool.setuptools]
+packages = ["ideogram_studio"]
+
+[tool.setuptools.package-data]
+ideogram_studio = ["static/*"]

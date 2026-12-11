@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideogram Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d8cff'/%3E%3Cpath d='M11 9h10v3h-3.5v11h-3V12H11z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<noscript><p style="padding:24px">Ideogram Studio needs JavaScript.</p></noscript>
+<aside aria-label="Controls">
+  <div class="side-scroll">
+    <header>
+      <div class="logo" aria-hidden="true">I</div><h1>Ideogram Studio</h1>
+      <button id="logout" class="btn sm logout" hidden>Sign out</button>
+      <span class="pill"><span id="dot" class="dot" aria-hidden="true"></span><span id="backend" role="status">Connecting…</span></span>
+      <button id="retry" class="btn sm" hidden>Restart</button>
+      <button id="aboutBtn" class="btn sm icon" aria-label="About, licence and help" title="About, licence and help">?</button>
+    </header>
+    <div id="warn" class="warn" role="alert" hidden></div>
+
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button id="tabCreate" class="on" role="tab" aria-selected="true">Create</button>
+      <button id="tabEdit" role="tab" aria-selected="false">Edit image</button>
+    </div>
+
+    <section id="editBox" hidden class="card" aria-label="Image to edit">
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn grow" id="choose">Choose image…</button>
+        <button class="btn grow" id="useCurrent" disabled>Use current</button>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <span class="lab" id="refLab">Reference images <small>(optional, up to 3)</small></span>
+      <div class="refs" id="refs" role="group" aria-labelledby="refLab"></div>
+      <div class="row" style="margin-bottom:4px"><button class="btn sm grow" id="addRef">+ Add reference image</button></div>
+      <input type="file" id="refFile" accept="image/*" multiple hidden>
+      <div class="hint" style="margin-bottom:12px">Be specific. Say <b>where</b> it goes and <b>describe</b> what is in the reference, e.g. “Replace the phone’s screen with the iOS home screen from the second image (a grid of app icons on a red and blue wallpaper). Keep everything else the same.” A vague prompt like “fit the image in the display” often changes nothing.</div>
+      <span class="lab" id="paintLab">Paint the area to change <small>(optional)</small></span>
+      <div class="row" style="margin-bottom:6px" role="group" aria-labelledby="paintLab">
+        <button class="btn sm grow on" id="brush" aria-pressed="true">Brush</button>
+        <button class="btn sm grow" id="eraser" aria-pressed="false">Eraser</button>
+        <button class="btn sm" id="undo" title="Undo (Ctrl/⌘ Z)">Undo</button>
+        <button class="btn sm" id="clearMask">Clear</button>
+      </div>
+      <div class="row"><label class="hint" for="brushSize" style="width:44px">Size</label><input type="range" id="brushSize" min="6" max="160" value="48"></div>
+      <div class="hint" style="margin-top:6px" id="maskHint"></div>
+    </section>
+
+    <div>
+      <div class="row" style="margin-bottom:5px">
+        <label class="lab grow" id="promptLab" for="prompt" style="margin:0">Prompt</label>
+        <select id="examples" aria-label="Insert an example prompt" style="width:auto;max-width:150px;padding:4px 8px;font-size:12px"><option value="">Examples…</option></select>
+      </div>
+      <textarea id="prompt" placeholder="Describe the image. Put any text you want drawn in quotes." maxlength="4000"></textarea>
+      <div class="count" id="count" hidden></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="magic" aria-label="Magic Prompt"><span></span></label>
+        <div class="grow"><b>Magic Prompt</b><br><small id="magicSub"></small></div>
+        <button class="btn sm" id="expandBtn" disabled>Preview</button>
+      </div>
+      <div id="magicWarn" class="warnline" hidden></div>
+      <div id="capBox" hidden style="margin-top:10px">
+        <div class="row" style="margin-bottom:4px"><label class="lab grow" id="capLab" for="cap" style="margin:0">Expanded prompt</label>
+          <button class="btn sm" id="capUse">Use this prompt</button><button class="btn sm" id="capClose" aria-label="Close">✕</button></div>
+        <textarea id="cap" style="min-height:140px;font-size:12px"></textarea>
+      </div>
+    </div>
+
+    <div id="sizeRow"><span class="lab" id="sizeLab">Size</span><div class="chips" id="sizes" role="group" aria-labelledby="sizeLab"></div></div>
+
+    <div>
+      <div class="row"><label class="lab grow" for="steps" style="margin:0">Steps</label><b id="stepsVal">12</b></div>
+      <input type="range" id="steps" min="4" max="30" value="12">
+      <div class="hint">12 is the model's default. More steps rarely help.</div>
+    </div>
+    <div>
+      <label class="lab" for="seed">Seed</label>
+      <div class="row"><input type="text" id="seed" placeholder="random" inputmode="numeric" autocomplete="off"><button class="btn" id="dice" title="Random seed" aria-label="Use a random seed">🎲</button></div>
+    </div>
+
+    <details><summary>Models</summary>
+      <label class="lab" for="unet">Diffusion (GGUF)</label><select id="unet"></select>
+      <label class="lab" for="clip" style="margin-top:8px">Text encoder</label><select id="clip"></select>
+      <label class="lab" for="vae" style="margin-top:8px">VAE</label><select id="vae"></select>
+    </details>
+  </div>
+
+  <div class="side-foot">
+    <button class="btn primary" id="go" disabled>Generate</button>
+    <button class="btn" id="cancel" hidden>Cancel</button>
+    <div class="eta" id="eta"></div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="viewsw" id="viewsw" hidden role="group" aria-label="View"><button id="vSource" class="on">Source &amp; mask</button><button id="vResult">Result</button></div>
+    <div id="stageBody" style="display:contents"></div>
+    <div class="busy" id="busy" role="status"><b id="busyText">Working…</b><div class="bar" id="bar"><div></div></div></div>
+  </div>
+  <div class="tools" id="tools" hidden>
+    <button class="btn" id="editThis">✎ Edit this</button>
+    <button class="btn" id="reuse">↺ Reuse settings</button>
+    <a class="btn" id="download" download>⬇ Download</a>
+    <button class="btn danger" id="del">Delete</button>
+    <span class="meta" id="meta"></span>
+  </div>
+  <div class="gallery" id="gallery" role="list" aria-label="Your images"><span class="none">Your images will appear here.</span></div>
+</main>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer"><button class="x" id="lbClose" aria-label="Close">×</button><img id="lbImg" alt=""><div class="cap" id="lbCap"></div></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle">Local Ideogram Studio <small id="aboutVer"></small></h2>
+  <p>A small web app that runs the <b>Ideogram 4.6 dev</b> model on your own computer through ComfyUI. It is an
+  unofficial project and is not affiliated with Ideogram.</p>
+  <h3>Licence of the model</h3>
+  <p>The model is used under Ideogram's <b>4.6 Non-Commercial licence</b>: free for personal use and for businesses with
+  less than US$1M total annual revenue. Offering it to others as a hosted service or API needs a separate agreement
+  with Ideogram. The model files are not part of this app; you download them yourself after accepting the licence.</p>
+  <h3>Tips</h3>
+  <ul>
+    <li>Put any text you want drawn in <b>quotes</b> in the prompt.</li>
+    <li>Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to generate.</li>
+    <li>In <b>Edit image</b> mode, paint over the area to change and everything else stays untouched.</li>
+    <li>The first image is slower because the models have to load.</li>
+  </ul>
+  <p class="links"><a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">Model on Hugging Face</a> ·
+  <a href="https://github.com/orailnoor/local-ideogram-studio" target="_blank" rel="noopener noreferrer">This project on GitHub</a></p>
+  <div class="row"><button class="btn primary grow" id="aboutClose" style="width:auto">Close</button></div>
+</dialog>
+<div id="brushCursor"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>
