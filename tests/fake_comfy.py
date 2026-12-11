@@ -44,7 +44,7 @@ class FakeComfy:
         req = {
             "UnetLoaderGGUF": {"unet_name": [[] if none else ["Ideogram-4.6-dev-Q4_K_M.gguf", "Ideogram-4.6-dev-Q2_K.gguf"]]},
             "CLIPLoader": {"clip_name": [[] if none else ["qwen3vl_8b_int8_convrot.safetensors"]]},
-            "VAELoader": {"vae_name": [[] if none else ["flux2-vae.safetensors"]]},
+            "VAELoader": {"vae_name": [["pixel_space"] if none else ["flux2-vae.safetensors", "pixel_space"]]},   # like real ComfyUI
             "LoraLoader": {"lora_name": [[LORA] if self.with_lora else []]},
             "Ideogram4Scheduler": {"steps": ["INT"], "width": ["INT"], "height": ["INT"], "mu": ["FLOAT"], "std": ["FLOAT"]},
         }.get(node)

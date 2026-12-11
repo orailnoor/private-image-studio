@@ -130,6 +130,8 @@ class JobFlowTests(Harness):
         body = await r.json()
         self.assertTrue(body["blocking"])
         self.assertTrue(any("No diffusion model" in w for w in body["warnings"]), body)
+        self.assertTrue(any("No VAE" in w for w in body["warnings"]), body)      # the built-in "pixel_space" does not count
+        self.assertNotIn("pixel_space", (await self.status())["models"]["vae"])
         self.assertTrue((await self.status())["blocking"])
         self.fake.no_models = False                      # ... the user copies them in and clicks "Check again"
         self.assertFalse((await (await self.api("POST", "/api/backend/recheck")).json())["blocking"])

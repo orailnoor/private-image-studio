@@ -182,7 +182,8 @@ class Backend:
     async def discover(self):
         self.models = {"unet": await self.options("UnetLoaderGGUF", "unet_name"),
                        "clip": await self.options("CLIPLoader", "clip_name"),
-                       "vae": await self.options("VAELoader", "vae_name")}
+                       # ComfyUI always lists a built-in "pixel_space" VAE; it is not a usable VAE for this model
+                       "vae": [v for v in await self.options("VAELoader", "vae_name") if v != "pixel_space"]}
         self.sched = await self.required("Ideogram4Scheduler")
         self.loras = await self.options("LoraLoader", "lora_name")
         self._lora_checked = time.time()
