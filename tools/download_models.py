@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download the Ideogram 4.6 model files into <root>/ComfyUI/models, resumable and SHA-256 verified.
 
-    python download_models.py --root ~/ideogram-app            # Q4_K_M + INT8 encoder + VAE + Magic Prompt LoRA
+    python download_models.py --root ~/private-image-studio            # Q4_K_M + INT8 encoder + VAE + Magic Prompt LoRA
     python download_models.py --quant Q5_K --no-lora
 
 The Hugging Face token is read from the HF_TOKEN environment variable, or from
@@ -86,7 +86,7 @@ def fetch(tok, repo, path, dest):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="~/ideogram-app")
+    ap.add_argument("--root", default="~/private-image-studio")
     ap.add_argument("--quant", default="Q4_K_M", choices=["Q2_K", "Q3_K_M", "Q4_K_S", "Q4_K_M", "Q5_K", "Q6_K"])
     ap.add_argument("--no-lora", action="store_true", help="skip the Magic Prompt LoRA (0.84 GB)")
     a = ap.parse_args()

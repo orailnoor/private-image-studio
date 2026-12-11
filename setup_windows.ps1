@@ -13,7 +13,7 @@ Set-Location $root
 function Say($m) { Write-Host ""; Write-Host $m -ForegroundColor Cyan }
 $ComfyUrl = "https://github.com/comfyanonymous/ComfyUI";  $ComfySha = "c21722a1c0b596629d055ac5f55490f42859ecdb"
 $GgufUrl  = "https://github.com/molbal/ComfyUI-GGUF";     $GgufSha  = "81f36548bbe866dbf30053ff8fac6f8a49ccaa2c"
-if ($root -match "OneDrive") { Write-Warning "This folder is inside OneDrive. OneDrive will try to sync gigabytes of model files; a folder outside it (for example C:\IdeogramStudio) is better." }
+if ($root -match "OneDrive") { Write-Warning "This folder is inside OneDrive. OneDrive will try to sync gigabytes of model files; a folder outside it (for example C:\PrivateImageStudio) is better." }
 
 New-Item -ItemType Directory -Force -Path ".tools" | Out-Null
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $root ".tools\python"
@@ -93,7 +93,7 @@ $m = "ComfyUI\models"
 foreach ($d in "unet","text_encoders","vae","loras") { New-Item -ItemType Directory -Force -Path "$m\$d" | Out-Null }
 if ($ModelsFrom) {
   $src = (Resolve-Path $ModelsFrom).Path -replace "\\", "/"
-  $yaml = "ideogram_local:`n  base_path: `"$src`"`n  unet: ./`n  text_encoders: ./`n"
+  $yaml = "studio_models:`n  base_path: `"$src`"`n  unet: ./`n  text_encoders: ./`n"
   if (Test-Path (Join-Path $ModelsFrom "flux2-vae.safetensors")) { $yaml += "  vae: ./`n" }
   [IO.File]::WriteAllText((Join-Path $root "ComfyUI\extra_model_paths.yaml"), $yaml)
   Write-Host "  using model files in place from $ModelsFrom (nothing is copied)"

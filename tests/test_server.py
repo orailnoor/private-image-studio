@@ -8,9 +8,9 @@ from pathlib import Path
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from ideogram_studio import images
-from ideogram_studio.app import STUDIO, make_app
-from ideogram_studio.config import Config
+from image_studio import images
+from image_studio.app import STUDIO, make_app
+from image_studio.config import Config
 from tests.common import PNG
 from tests.fake_comfy import FakeComfy
 

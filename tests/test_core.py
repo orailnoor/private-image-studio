@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ideogram_studio import config, images, store, validate, workflows
-from ideogram_studio.config import Config
+from image_studio import config, images, store, validate, workflows
+from image_studio.config import Config
 from tests.common import PNG
 
 AV = {"unet": ["a.gguf"], "clip": ["e.safetensors"], "vae": ["v.safetensors"]}

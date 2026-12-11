@@ -91,5 +91,5 @@ fi
 say "5/5  Done"
 date > .setup-complete
 echo
-echo "Setup finished. Start the app with:  ./start.sh   (on a Mac you can also double-click 'Start Ideogram Studio.command')"
+echo "Setup finished. Start the app with:  ./start.sh   (on a Mac you can also double-click 'Start Private Image Studio.command')"
 if ! have_models; then echo "Note: the model files are not all there yet, so the app will show a setup screen. Run ./setup.sh again when you have your Hugging Face token."; fi

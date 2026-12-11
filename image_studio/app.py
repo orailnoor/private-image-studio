@@ -15,7 +15,7 @@ from .jobs import JobManager, QueueFull
 from .security import Security
 from .store import Store
 
-log = logging.getLogger("ideogram.app")
+log = logging.getLogger("studio.app")
 STATIC = Path(__file__).resolve().parent / "static"
 _Key = getattr(web, "AppKey", None)        # aiohttp >= 3.9 prefers typed keys
 STUDIO = _Key("studio", dict) if _Key else "studio"

@@ -11,10 +11,10 @@ from pathlib import Path
 
 from . import workflows
 
-log = logging.getLogger("ideogram.jobs")
+log = logging.getLogger("studio.jobs")
 FINISHED = ("done", "error", "cancelled")
 MAX_KEPT = 200
-OUR_FILE = re.compile(r"^IdeogramStudio(Edit)?_")
+OUR_FILE = re.compile(r"^PrivateImageStudio(Edit)?_")
 
 
 class QueueFull(Exception):

@@ -83,7 +83,7 @@ def build(p, names, sched, lora=None, magic_tokens=2048):
             "9": {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": ["4", 0]}},
             "10": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["8", 0], "guider": ["9", 0], "sampler": ["7", 0], "sigmas": ["6", 0], "latent_image": ["5", 0]}},
             "11": {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["3", 0]}},
-            "12": {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": "IdeogramStudio"}},
+            "12": {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": "PrivateImageStudio"}},
         })
         wf.update(tail)
         return wf
@@ -109,7 +109,7 @@ def build(p, names, sched, lora=None, magic_tokens=2048):
         "13": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["8", 0], "guider": ["12", 0], "sampler": ["9", 0], "sigmas": ["10", 0], "latent_image": ["11", 0]}},
         "14": {"class_type": "VAEDecode", "inputs": {"samples": ["13", 0], "vae": ["3", 0]}},
         "15": {"class_type": "Ideogram46Snapback", "inputs": snap},
-        "16": {"class_type": "SaveImage", "inputs": {"images": final, "filename_prefix": "IdeogramStudioEdit"}},
+        "16": {"class_type": "SaveImage", "inputs": {"images": final, "filename_prefix": "PrivateImageStudioEdit"}},
     })
     wf.update(tail)
     cond = ["7", 0]

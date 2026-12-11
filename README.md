@@ -1,4 +1,4 @@
-# Local Ideogram Studio
+# Private Image Studio
 
 Run the **Ideogram 4.6 dev** image model on your own computer, with a clean browser UI.
 Create images from text, edit them with a brush mask, and combine them with reference images. Nothing leaves your machine.
@@ -17,8 +17,8 @@ Create images from text, edit them with a brush mask, and combine them with refe
 **1. Get it**
 
 ```bash
-git clone https://github.com/orailnoor/local-ideogram-studio.git
-cd local-ideogram-studio
+git clone https://github.com/orailnoor/private-image-studio.git
+cd private-image-studio
 ```
 
 **2. Set up** (once, about 20 to 40 minutes, mostly the 16 GB model download)
@@ -37,7 +37,7 @@ and resumes interrupted downloads.
 
 | | |
 |---|---|
-| macOS | double-click **`Start Ideogram Studio.command`** (first time: right-click, Open), or `./start.sh` |
+| macOS | double-click **`Start Private Image Studio.command`** (first time: right-click, Open), or `./start.sh` |
 | Linux | `./start.sh` |
 | Windows | double-click `start.bat` |
 
@@ -103,7 +103,7 @@ ssh -N -L 7860:127.0.0.1:7860 you@the-machine      # then browse http://127.0.0.
 To listen on your network you **must** set a password (the server refuses to start without one):
 
 ```bash
-IDEOGRAM_TOKEN='a long passphrase' ./start.sh --host 0.0.0.0
+IMAGE_STUDIO_TOKEN='a long passphrase' ./start.sh --host 0.0.0.0
 ```
 
 There is no HTTPS: on an untrusted network put it behind a reverse proxy that terminates TLS and add the public name with `--allow-host`.
@@ -114,19 +114,19 @@ Add them after the launcher name, e.g. `./start.sh --port 8000`.
 
 | Option | Env var | Default | |
 |---|---|---|---|
-| `--port` / `--host` | `IDEOGRAM_PORT` / `_HOST` | `7860` / `127.0.0.1` | a non-loopback host needs `--token` |
-| `--token` | `IDEOGRAM_TOKEN` | none | password for the UI and API |
-| `--output PATH` | `IDEOGRAM_OUTPUT` | `~/Pictures/IdeogramStudio` | gallery folder (PNG plus a `.json` with the settings) |
-| `--root PATH` | `IDEOGRAM_ROOT` | this folder | folder containing `ComfyUI/` and `venv/` |
-| `--cpu` | `IDEOGRAM_CPU` | auto | force CPU mode |
-| `--comfy-port` | `IDEOGRAM_COMFY_PORT` | `8188` | |
-| `--max-queue N` | `IDEOGRAM_MAX_QUEUE` | `5` | jobs waiting or running; more get HTTP 429 |
-| `--max-upload-mb N` | `IDEOGRAM_MAX_UPLOAD_MB` | `25` | per uploaded image |
-| `--keep-days N` | `IDEOGRAM_KEEP_DAYS` | `0` (forever) | delete gallery images older than N days |
-| `--magic-tokens N` | `IDEOGRAM_MAGIC_TOKENS` | `2048` | cap on Magic Prompt caption length |
-| `--stop-grace S` | `IDEOGRAM_STOP_GRACE` | `15` | seconds to wait for Stop before restarting ComfyUI |
+| `--port` / `--host` | `IMAGE_STUDIO_PORT` / `_HOST` | `7860` / `127.0.0.1` | a non-loopback host needs `--token` |
+| `--token` | `IMAGE_STUDIO_TOKEN` | none | password for the UI and API |
+| `--output PATH` | `IMAGE_STUDIO_OUTPUT` | `~/Pictures/PrivateImageStudio` | gallery folder (PNG plus a `.json` with the settings) |
+| `--root PATH` | `IMAGE_STUDIO_ROOT` | this folder | folder containing `ComfyUI/` and `venv/` |
+| `--cpu` | `IMAGE_STUDIO_CPU` | auto | force CPU mode |
+| `--comfy-port` | `IMAGE_STUDIO_COMFY_PORT` | `8188` | |
+| `--max-queue N` | `IMAGE_STUDIO_MAX_QUEUE` | `5` | jobs waiting or running; more get HTTP 429 |
+| `--max-upload-mb N` | `IMAGE_STUDIO_MAX_UPLOAD_MB` | `25` | per uploaded image |
+| `--keep-days N` | `IMAGE_STUDIO_KEEP_DAYS` | `0` (forever) | delete gallery images older than N days |
+| `--magic-tokens N` | `IMAGE_STUDIO_MAGIC_TOKENS` | `2048` | cap on Magic Prompt caption length |
+| `--stop-grace S` | `IMAGE_STUDIO_STOP_GRACE` | `15` | seconds to wait for Stop before restarting ComfyUI |
 | `--allow-host NAME` | | | extra `Host` name to accept (reverse proxy) |
-| `--log-file PATH` | `IDEOGRAM_LOG_FILE` | stderr | rotating log |
+| `--log-file PATH` | `IMAGE_STUDIO_LOG_FILE` | stderr | rotating log |
 | `--no-backend` / `--no-browser` | | | do not start ComfyUI / do not open a tab |
 
 If ComfyUI is already listening on port 8188 it is reused (and never stopped); otherwise one is started and stopped
@@ -142,7 +142,7 @@ Point `--root` at the folder that contains `ComfyUI/` and `venv/`. Requirements 
 
 ### Run it at login
 
-macOS: `./deploy/install_launchd.sh` (`--uninstall` removes it). Linux: `deploy/ideogram-studio.service` (systemd user unit, instructions inside).
+macOS: `./deploy/install_launchd.sh` (`--uninstall` removes it). Linux: `deploy/private-image-studio.service` (systemd user unit, instructions inside).
 Windows: `deploy\install_windows_task.ps1` *(untested)*. Run the first launch once so setup is done. Health check: `GET /healthz`.
 
 ## Security
@@ -178,7 +178,7 @@ The tests run the real app against a fake ComfyUI. To try the UI without any mod
 
 ```bash
 python -m tests.run_fake_comfy --port 8199 --delay 6 &
-python -m ideogram_studio --no-backend --comfy-port 8199 --port 7899 --root /tmp/fake-ideogram --no-browser
+python -m image_studio --no-backend --comfy-port 8199 --port 7899 --root /tmp/fake-studio --no-browser
 ```
 
 (`--no-models` on the fake shows the setup screen, `--cpu` makes it report a CPU.) The tests do not judge image quality; that was checked by hand.

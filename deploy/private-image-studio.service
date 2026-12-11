@@ -1,0 +1,18 @@
+# systemd user service (paths assume the folder is ~/private-image-studio; edit them):  mkdir -p ~/.config/systemd/user && cp this file there, edit the paths, then
+#   systemctl --user daemon-reload && systemctl --user enable --now private-image-studio
+#   loginctl enable-linger $USER      # keep it running when you are logged out
+[Unit]
+Description=Private Image Studio
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/private-image-studio
+Environment=PYTHONPATH=%h/private-image-studio
+# Put a password in an env file only you can read:  echo 'IMAGE_STUDIO_TOKEN=...' > ~/.config/private-image-studio.env; chmod 600 it
+EnvironmentFile=-%h/.config/private-image-studio.env
+ExecStart=%h/private-image-studio/venv/bin/python -m image_studio --no-browser
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

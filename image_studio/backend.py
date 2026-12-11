@@ -14,7 +14,7 @@ from pathlib import Path
 
 import aiohttp
 
-log = logging.getLogger("ideogram.backend")
+log = logging.getLogger("studio.backend")
 
 
 class BackendError(RuntimeError):

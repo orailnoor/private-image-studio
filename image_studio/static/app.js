@@ -338,7 +338,7 @@ function track(id, kind, mode) {
   S.job = id; S.jobKind = kind; S.jobMode = mode; store('job', JSON.stringify({ id, kind, mode }));
   $('cancel').disabled = false; showBusy(true); poll(id);
 }
-function endJob() { S.job = null; store('job', ''); showBusy(false); document.title = 'Ideogram Studio'; }
+function endJob() { S.job = null; store('job', ''); showBusy(false); document.title = 'Private Image Studio'; }
 async function poll(id) {
   let failures = 0;
   while (S.job === id) {
@@ -362,7 +362,7 @@ async function poll(id) {
         : (S.jobKind === 'expand' ? 'thinking' : 'preparing');
       const text = `${verb} · ${part} · ${j.elapsed || 0}s`;
       $('busyText').textContent = text; setStatus(text); setBar(j.progress);
-      document.title = (j.max && j.unit !== 'tokens' ? `(${j.step}/${j.max}) ` : '') + 'Ideogram Studio';
+      document.title = (j.max && j.unit !== 'tokens' ? `(${j.step}/${j.max}) ` : '') + 'Private Image Studio';
       continue;
     }
     const kind = S.jobKind; endJob();

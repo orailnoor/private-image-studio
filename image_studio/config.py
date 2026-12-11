@@ -14,7 +14,7 @@ class Config:
     host: str = "127.0.0.1"
     port: int = 7860
     comfy_port: int = 8188
-    output: Path = Path.home() / "Pictures" / "IdeogramStudio"
+    output: Path = Path.home() / "Pictures" / "PrivateImageStudio"
     no_backend: bool = False
     no_browser: bool = False
     token: str = ""
@@ -45,23 +45,23 @@ class Config:
 def default_root() -> str:
     """The folder that holds this app, if ComfyUI was installed next to it (the self-contained layout)."""
     here = Path(__file__).resolve().parent.parent
-    return str(here) if (here / "ComfyUI").is_dir() else "~/ideogram-app"
+    return str(here) if (here / "ComfyUI").is_dir() else "~/private-image-studio"
 
 
 def _env(name, default=""):
-    return os.environ.get(f"IDEOGRAM_{name}", default)
+    return os.environ.get(f"IMAGE_STUDIO_{name}", default)
 
 
 def parse(argv=None) -> Config:
-    ap = argparse.ArgumentParser(prog="ideogram-studio", description="Ideogram Studio (web)")
+    ap = argparse.ArgumentParser(prog="private-image-studio", description="Private Image Studio (web)")
     ap.add_argument("--root", default=_env("ROOT", default_root()), help="folder containing ComfyUI/ and venv/")
     ap.add_argument("--host", default=_env("HOST", "127.0.0.1"), help="interface to listen on; anything other than loopback requires --token")
     ap.add_argument("--port", type=int, default=int(_env("PORT", "7860")))
     ap.add_argument("--comfy-port", type=int, default=int(_env("COMFY_PORT", "8188")))
-    ap.add_argument("--output", default=_env("OUTPUT", "~/Pictures/IdeogramStudio"), help="where images are saved")
+    ap.add_argument("--output", default=_env("OUTPUT", "~/Pictures/PrivateImageStudio"), help="where images are saved")
     ap.add_argument("--no-backend", action="store_true", help="do not start ComfyUI, expect it to be running")
     ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--token", default=_env("TOKEN"), help="access password (or set IDEOGRAM_TOKEN). Required when not listening on loopback")
+    ap.add_argument("--token", default=_env("TOKEN"), help="access password (or set IMAGE_STUDIO_TOKEN). Required when not listening on loopback")
     ap.add_argument("--allow-host", action="append", default=[], help="extra Host header name to accept (repeatable)")
     ap.add_argument("--max-queue", type=int, default=int(_env("MAX_QUEUE", "5")), help="jobs waiting or running at once")
     ap.add_argument("--max-upload-mb", type=int, default=int(_env("MAX_UPLOAD_MB", "25")))
@@ -78,6 +78,6 @@ def parse(argv=None) -> Config:
                  max_upload_mb=max(1, a.max_upload_mb), keep_days=max(0, a.keep_days),
                  magic_tokens=max(16, a.magic_tokens), log_file=a.log_file, insecure=a.insecure_no_auth, cpu=a.cpu, stop_grace=max(0.5, a.stop_grace))
     if not cfg.loopback and not cfg.token and not cfg.insecure:
-        sys.exit("Refusing to listen on %s without a password. Pass --token (or IDEOGRAM_TOKEN), "
+        sys.exit("Refusing to listen on %s without a password. Pass --token (or IMAGE_STUDIO_TOKEN), "
                  "or --insecure-no-auth if you really want an open server." % cfg.host)
     return cfg

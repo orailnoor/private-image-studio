@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ideogram Studio</title>
+<title>Private Image Studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236d8cff'/%3E%3Cpath d='M11 9h10v3h-3.5v11h-3V12H11z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<noscript><p style="padding:24px">Ideogram Studio needs JavaScript.</p></noscript>
+<noscript><p style="padding:24px">Private Image Studio needs JavaScript.</p></noscript>
 <aside aria-label="Controls">
   <div class="side-scroll">
     <header>
-      <div class="logo" aria-hidden="true">I</div><h1>Ideogram Studio</h1>
+      <div class="logo" aria-hidden="true">P</div><h1>Private Image Studio</h1>
       <button id="logout" class="btn sm logout" hidden>Sign out</button>
       <span class="pill"><span id="dot" class="dot" aria-hidden="true"></span><span id="backend" role="status">Connecting…</span></span>
       <button id="retry" class="btn sm" hidden>Restart</button>
@@ -116,7 +116,7 @@
 
 <div id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer"><button class="x" id="lbClose" aria-label="Close">×</button><img id="lbImg" alt=""><div class="cap" id="lbCap"></div></div>
 <dialog id="about" aria-labelledby="aboutTitle">
-  <h2 id="aboutTitle">Local Ideogram Studio <small id="aboutVer"></small></h2>
+  <h2 id="aboutTitle">Private Image Studio <small id="aboutVer"></small></h2>
   <p>A small web app that runs the <b>Ideogram 4.6 dev</b> model on your own computer through ComfyUI. It is an
   unofficial project and is not affiliated with Ideogram.</p>
   <h3>Licence of the model</h3>
@@ -131,7 +131,7 @@
     <li>The first image is slower because the models have to load.</li>
   </ul>
   <p class="links"><a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener noreferrer">Model on Hugging Face</a> ·
-  <a href="https://github.com/orailnoor/local-ideogram-studio" target="_blank" rel="noopener noreferrer">This project on GitHub</a></p>
+  <a href="https://github.com/orailnoor/private-image-studio" target="_blank" rel="noopener noreferrer">This project on GitHub</a></p>
   <div class="row"><button class="btn primary grow" id="aboutClose" style="width:auto">Close</button></div>
 </dialog>
 <div id="brushCursor"></div>

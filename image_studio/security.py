@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
-SESSION_COOKIE = "ideogram_session"
+SESSION_COOKIE = "studio_session"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 PUBLIC = {"/healthz", "/login"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
@@ -20,7 +20,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
 def login_page(error: str = "") -> str:
     err = f'<p class="e" role="alert">{html.escape(error)}</p>' if error else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in · Ideogram Studio</title><style>
+<title>Sign in · Private Image Studio</title><style>
 body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1115;color:#e8eaed;font:15px system-ui,sans-serif}}
 form{{width:min(340px,90vw);background:#181b22;border:1px solid #2a2f3a;border-radius:14px;padding:26px}}
 h1{{font-size:18px;margin:0 0 16px}} label{{display:block;font-size:13px;color:#9aa3b2;margin-bottom:6px}}
@@ -28,7 +28,7 @@ input{{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;bord
 input:focus-visible,button:focus-visible{{outline:2px solid #7c8cff;outline-offset:2px}}
 button{{margin-top:14px;width:100%;padding:11px;border:0;border-radius:8px;background:#6366f1;color:#fff;font:600 15px system-ui;cursor:pointer}}
 .e{{color:#ff8a8a;font-size:13px;margin:0 0 12px}}
-</style></head><body><form method="post" action="/login"><h1>Ideogram Studio</h1>{err}
+</style></head><body><form method="post" action="/login"><h1>Private Image Studio</h1>{err}
 <label for="t">Password</label><input id="t" name="token" type="password" autocomplete="current-password" autofocus required>
 <button type="submit">Sign in</button></form></body></html>"""
 
@@ -60,7 +60,7 @@ class Security:
     def __init__(self, cfg):
         self.cfg = cfg
         self.token = cfg.token or ""
-        self.expected = (hmac.new(self.token.encode(), b"ideogram-studio-session-v1", hashlib.sha256).hexdigest()
+        self.expected = (hmac.new(self.token.encode(), b"private-image-studio-session-v1", hashlib.sha256).hexdigest()
                          if self.token else "")
         self.limiter = Limiter()
         self.hosts = {"127.0.0.1", "localhost", "::1", *cfg.allow_hosts}
