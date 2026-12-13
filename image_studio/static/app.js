@@ -129,20 +129,106 @@ function renderStage() {
   body.append(e);
 }
 
+const HF_PAGES = [['the model files', 'https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy'], ['the GGUF file', 'https://huggingface.co/Abiray/Ideogram-4.6-dev-GGUF']];
+const gb = n => (n / 1e9).toFixed(n < 1e9 ? 2 : 1);
+const hfLink = (text, href) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+
 function setupCard() {
   const failed = S.status?.backend.state === 'failed', win = /win/i.test(navigator.userAgent) && !/darwin|mac/i.test(navigator.userAgent);
   const cmd = win ? 'setup.bat' : './setup.sh', why = failed ? [S.status.backend.message] : (S.status?.warnings || []);
   const copy = el('button', { className: 'btn sm', textContent: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(cmd); toast('Copied'); } catch { toast('Select the text and copy it', 'err'); } } });
-  const again = el('button', { className: 'btn primary', style: 'width:auto;padding:9px 18px', textContent: 'Check again', onclick: recheck });
-  return el('div', { className: 'setup' },
+  const again = el('button', { className: 'btn', textContent: 'Check again', onclick: recheck });
+  const manual = el('ol', {},
+    el('li', { textContent: 'Open a terminal in the project folder.' }),
+    el('li', {}, 'Run ', el('code', { textContent: cmd }), ' ', copy, el('br'), el('small', { className: 'hint', textContent: 'It installs what is missing and downloads the model files (about 16 GB the first time). It can be run again safely.' })),
+    el('li', { textContent: 'When it finishes, come back and click “Check again”.' }));
+  const card = el('div', { className: 'setup' },
     el('h2', { textContent: failed ? 'The image engine did not start' : 'One more step before you can create images' }),
     el('p', { textContent: failed ? 'ComfyUI, the engine behind this app, could not start:' : 'The app is running, but something it needs is missing:' }),
-    el('ul', {}, ...why.map(t => el('li', { textContent: t }))),
+    el('ul', {}, ...why.map(t => el('li', { textContent: t }))));
+  if (failed) card.append(manual);
+  else { card.append(downloadPanel(), el('details', { className: 'manual' }, el('summary', { textContent: 'Or set it up from a terminal instead' }), manual)); setTimeout(resumeDownloadView, 0); }
+  card.append(el('div', { className: 'row' }, again));
+  return card;
+}
+
+function downloadPanel() {
+  const token = el('input', { id: 'dlToken', type: 'password', autocomplete: 'new-password', spellcheck: false, placeholder: 'hf_…', maxLength: 220 });
+  token.setAttribute('aria-label', 'Hugging Face token');
+  const ok = el('input', { id: 'dlOk', type: 'checkbox' });
+  const go = el('button', { id: 'dlGo', className: 'btn primary shrink', textContent: 'Download the models', onclick: startDownload });
+  const stop = el('button', { id: 'dlStop', className: 'btn', textContent: 'Cancel', hidden: true, onclick: async () => { try { await api('/api/setup/cancel', { method: 'POST' }); } catch (e) { toast(e.message, 'err'); } } });
+  return el('div', { className: 'dl', id: 'dlBox' },
+    el('h3', { textContent: 'Download the model files here (about 16 GB)' }),
     el('ol', {},
-      el('li', { textContent: 'Open a terminal in the project folder.' }),
-      el('li', {}, 'Run ', el('code', { textContent: cmd }), ' ', copy, el('br'), el('small', { className: 'hint', textContent: 'It installs what is missing and downloads the model files (about 16 GB the first time). It can be run again safely.' })),
-      el('li', { textContent: 'When it finishes, come back and click “Check again”.' })),
-    el('div', { className: 'row' }, again));
+      el('li', {}, 'Open ', hfLink(HF_PAGES[0][0], HF_PAGES[0][1]), ' and ', hfLink(HF_PAGES[1][0], HF_PAGES[1][1]), ' and click ', el('b', { textContent: 'Agree' }), ' on both licence pages.'),
+      el('li', {}, 'Create a ', el('b', { textContent: 'read' }), ' token at ', hfLink('huggingface.co/settings/tokens', 'https://huggingface.co/settings/tokens'), ' and paste it here.')),
+    el('div', { className: 'dlform', id: 'dlForm' },
+      el('label', { className: 'lab', htmlFor: 'dlToken', textContent: 'Hugging Face token' }), token,
+      el('label', { className: 'check' }, ok, ' I accepted the Ideogram 4.6 Non-Commercial licence on both pages'),
+      el('div', { className: 'row' }, go, stop),
+      el('div', { className: 'hint', textContent: 'The token is used for this download only: it goes to this app on your computer, is handed to the downloader, and is never saved. Use a read-only token and delete it afterwards if you like.' })),
+    el('div', { id: 'dlProg', className: 'dlprog', role: 'status', 'aria-live': 'polite' }));
+}
+
+function dlMessage(text, bad) { const m = $('dlProg'); if (m) m.replaceChildren(el('div', { className: bad ? 'dlmsg bad' : 'dlmsg', textContent: text })); }
+
+function renderDownload(v) {
+  const box = $('dlProg'); if (!box) return;
+  const running = v.state === 'running';
+  if ($('dlStop')) $('dlStop').hidden = !running;
+  for (const id of ['dlGo', 'dlToken', 'dlOk']) if ($(id)) $(id).disabled = running;
+  if (!v.files.length && v.state !== 'error') { box.replaceChildren(el('div', { className: 'dlmsg', textContent: v.message || 'Starting…' })); return; }
+  const rows = v.files.map(f => {
+    const pct = f.total ? Math.min(100, f.done / f.total * 100) : 0, bar = el('div');
+    bar.style.width = pct + '%';
+    const state = f.state === 'verifying' ? 'checking…' : f.state === 'done' ? 'done' : `${gb(f.done)} / ${gb(f.total)} GB`;
+    return el('div', { className: 'dlrow' }, el('span', { textContent: f.name }), el('em', { textContent: state }), el('div', { className: 'bar' }, bar));
+  });
+  const now = Date.now(), pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+  let eta = '';
+  if (running && S.dlLast && v.done > S.dlLast.done && now > S.dlLast.t) {
+    const rate = (v.done - S.dlLast.done) / ((now - S.dlLast.t) / 1000);
+    S.dlRate = S.dlRate ? S.dlRate * 0.7 + rate * 0.3 : rate;
+    eta = ` · about ${fmtDur((v.total - v.done) / S.dlRate)} left at ${(S.dlRate / 1e6).toFixed(1)} MB/s`;
+  }
+  if (running) S.dlLast = { t: now, done: v.done };
+  const head = el('div', { className: 'dlmsg' + (v.state === 'error' ? ' bad' : ''), textContent: running ? `${pct}% · ${gb(v.done)} of ${gb(v.total)} GB${eta}` : v.message });
+  box.replaceChildren(head, ...(v.state === 'error' && !rows.length ? [] : rows));
+}
+
+async function pollDownload() {
+  if (S.dlTimer) return;
+  const tick = async () => {
+    S.dlTimer = null; let v;
+    try { v = await api('/api/setup'); } catch (e) { S.dlTimer = setTimeout(tick, 3000); return; }
+    S.dl = v; renderDownload(v);
+    if (v.state === 'running') { S.dlTimer = setTimeout(tick, 1000); return; }
+    S.dlLast = S.dlRate = null;
+    if (v.state === 'done') { toast('Models downloaded', 'ok'); await waitUntilReady(); }
+  };
+  tick();
+}
+async function resumeDownloadView() {
+  try { const v = await api('/api/setup'); if (v.state === 'idle') return; S.dl = v; renderDownload(v); if (v.state === 'running') pollDownload(); } catch { /* not important */ }
+}
+async function waitUntilReady() {
+  for (let i = 0; i < 45; i++) {
+    await refreshStatus();
+    if (!S.blocking && S.status?.backend.state === 'ready') { S.modelsFilled = false; await refreshStatus(); renderStage(); toast('Ready. Write a prompt and press Generate.', 'ok'); return; }
+    await sleep(1500);
+  }
+  dlMessage('The files are downloaded, but the engine did not pick them up. Try “Check again”.', true);
+}
+async function startDownload() {
+  const token = $('dlToken').value.trim();
+  if (!$('dlOk').checked) return dlMessage('Please tick the licence box first.', true);
+  if (!token) return dlMessage('Paste your Hugging Face token first.', true);
+  try {
+    await api('/api/setup/download', { method: 'POST', json: { token, accepted: true } });
+    $('dlToken').value = '';                              // gone from the page at once
+    S.dlLast = S.dlRate = null; pollDownload();
+  } catch (e) { dlMessage(e.message, true); }
 }
 async function recheck() {
   try {

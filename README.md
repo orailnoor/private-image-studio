@@ -12,7 +12,20 @@ Create images from text, edit them with a brush mask, and combine them with refe
 * **Live progress and a reliable Stop button**, a persistent gallery, light and dark mode, an honest time estimate.
 * One self-contained folder: nothing is installed anywhere else, and deleting the folder removes everything.
 
-## Install in three steps
+## Install
+
+### The quickest way: one command
+
+| | |
+|---|---|
+| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/orailnoor/private-image-studio/main/install.sh \| bash` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/orailnoor/private-image-studio/main/install.ps1 \| iex` |
+
+It downloads the project (into `~/private-image-studio`, or `C:\PrivateImageStudio` on Windows) and runs the setup for you.
+You can read [`install.sh`](install.sh) or [`install.ps1`](install.ps1) first: they only clone this repository and start the setup.
+Run the same command again later to update.
+
+### Or in three steps
 
 **1. Get it**
 
@@ -31,7 +44,8 @@ cd private-image-studio
 It installs Python and ComfyUI **inside this folder** and downloads the model files. You need a free Hugging Face
 account for the download: accept the licence on [both model pages](#get-the-model-files), create a *read* token, and paste it when
 asked (it is used for that run only and is never saved). Setup can be run again at any time; it only does what is missing
-and resumes interrupted downloads.
+and resumes interrupted downloads. If you press Enter without a token, setup still finishes, and the app shows a
+**download screen** where you can paste the token later (see below).
 
 **3. Launch**
 
@@ -49,8 +63,8 @@ If you launch before running setup, the launcher runs setup for you.
 | Your machine | What to expect |
 |---|---|
 | **Apple Silicon Mac, 16 GB+ memory** | Tested on an M5 Pro with 24 GB: about 40 s for 768x768 at 6 steps, about 2 min for 1024x1024 at 12 steps. |
-| **Windows or Linux with an NVIDIA GPU (8 GB+ VRAM)** | Setup installs the CUDA build of PyTorch. *Experimental: not tested on real hardware.* |
-| **No usable GPU (CPU only)** | Works but is very slow: about 5 minutes per step at 512x512 on a laptop CPU (measured). Setup detects this and the app warns you. Use 512x512 and 6 to 8 steps, and leave it running. |
+| **Windows or Linux with an NVIDIA GPU (8 GB+ VRAM)** | Setup installs the CUDA build of PyTorch. Ran on Linux with a 24 GB cloud GPU (NVIDIA L4 / A10G): about 45 s per image at 1024x1024 and 20 steps. *Windows with an NVIDIA GPU has not been tested yet.* |
+| **No usable GPU (CPU only)** | Works but is very slow: tested on a Windows laptop CPU, about 5 minutes per step at 512x512 (around 20 minutes for one small image). Setup detects this and the app warns you. Use 512x512 and 6 to 8 steps, and leave it running. |
 
 Also: about **25 GB of free disk**, an internet connection for setup, and `git` (on a Mac: `xcode-select --install`).
 On Windows `git` and Python are not required.
@@ -68,7 +82,12 @@ Setup downloads these (about 16 GB). To fetch them yourself, accept the licence 
 | `qwen3vl_8b_int8_convrot.safetensors` | 9.4 GB | `ComfyUI/models/text_encoders/` |
 | `flux2-vae.safetensors` | 0.3 GB | `ComfyUI/models/vae/` |
 
-Then create a read token at <https://huggingface.co/settings/tokens>. Downloads are checked against Hugging Face's
+You can also do this **inside the app**: if the model files are missing, the page shows a "Download the model files here"
+card with the two licence links, a box for your token (it is used for this download only and is never saved or shown again), a licence
+checkbox, and a progress bar for each file. A download that is interrupted continues where it stopped. The terminal setup and the app
+use the same downloader.
+
+Create a read token at <https://huggingface.co/settings/tokens>. Downloads are checked against Hugging Face's
 SHA-256 checksums. Already have the files? macOS/Linux: copy them into the folders above. Windows:
 `setup.bat -ModelsFrom "D:\path\to\folder"` uses them in place.
 
@@ -80,6 +99,18 @@ SHA-256 checksums. Already have the files? macOS/Linux: copy them into the folde
 * The first image is slower because the models load. Later ones are faster.
 * **Magic Prompt** (rewrites a short prompt into a long caption) is experimental and very slow without an NVIDIA GPU. It is off by default.
 
+## Update and uninstall
+
+| | macOS / Linux | Windows |
+|---|---|---|
+| **Update** to the latest version (close the app first) | `./update.sh` | double-click `update.bat` |
+| **Uninstall** what setup installed (asks first) | `./uninstall.sh` | double-click `uninstall.bat` |
+
+Updating keeps your images and model files. `./update.sh` needs a copy that was installed with git (the clone or the one-line
+install). Uninstalling shows what it will remove and its size, and keeps your images unless you add `--images` (`-Images` on
+Windows). Add `--keep-models` (`-KeepModels`) to keep the 16 GB of model files for a later reinstall. Afterwards the project
+folder itself is still there: delete it to finish. The Windows update and uninstall scripts have not been tested on real hardware yet.
+
 ## Troubleshooting
 
 | You see | Do this |
@@ -90,6 +121,8 @@ SHA-256 checksums. Already have the files? macOS/Linux: copy them into the folde
 | It is slow | Check the chip at the top left: it shows what is computing (Apple GPU, NVIDIA GPU or CPU). CPU is very slow. |
 | Port 7860 is in use | `./start.sh --port 7861` |
 | Setup stopped half way | Run it again. It continues where it stopped. |
+| The download card says Hugging Face refused | The token must be a *read* token, and you must click Agree on **both** model pages (links on the card). |
+| "Not enough free disk space" | The three files need about 17 GB free. Free some space and press Download again; finished files are kept. |
 | Moved the folder and it will not start | Just launch again: it rebuilds the environment (about 10 minutes; the models are kept). |
 
 ## Using it from another computer

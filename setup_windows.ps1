@@ -47,7 +47,16 @@ if (-not (Test-Path $uv)) { throw "Could not install uv." }
 Say "2/5  ComfyUI and the GGUF node (pinned, tested versions)"
 $hasGit = [bool](Get-Command git -ErrorAction SilentlyContinue)
 function Fetch($url, $sha, $dest) {
+  if ((Test-Path (Join-Path $dest ".git")) -and $hasGit) {
+    if ((git -C $dest rev-parse HEAD 2>$null) -eq $sha) { Write-Host "  $dest already there"; return }
+    Write-Host "  updating $dest to the tested version"
+    git -C $dest fetch -q --depth 1 "$url.git" $sha; git -C $dest checkout -q -f FETCH_HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Could not update $dest. Check the internet connection." }
+    return
+  }
   if ((Test-Path (Join-Path $dest ".git")) -or (Test-Path (Join-Path $dest ".fetched-$sha"))) { Write-Host "  $dest already there"; return }
+  $keep = $null
+  if (Test-Path (Join-Path $dest "models")) { $keep = Join-Path $root ".tools\models-keep"; if (Test-Path $keep) { Remove-Item -Recurse -Force $keep }; Move-Item (Join-Path $dest "models") $keep }
   if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
   if ($hasGit) {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
@@ -64,6 +73,7 @@ function Fetch($url, $sha, $dest) {
     Remove-Item -Force $zip; Remove-Item -Recurse -Force $tmp
     "" | Out-File -Encoding ascii (Join-Path $dest ".fetched-$sha")
   }
+  if ($keep) { $m = Join-Path $dest "models"; if (Test-Path $m) { Get-ChildItem -Force $m | ForEach-Object { if (-not (Test-Path (Join-Path $keep $_.Name))) { Move-Item $_.FullName $keep } }; Remove-Item -Recurse -Force $m }; Move-Item $keep $m }
 }
 Fetch $ComfyUrl $ComfySha "ComfyUI"
 Fetch $GgufUrl $GgufSha "ComfyUI\custom_nodes\ComfyUI-GGUF"
@@ -116,7 +126,7 @@ else {
     if ($plain) { $env:HF_TOKEN = $plain }
   }
   if ($env:HF_TOKEN -or (Test-Path $tokenFile)) {
-    $extra = @(); if (-not $WithLora) { $extra += "--no-lora" }
+    $extra = @(); if ($WithLora) { $extra += "--with-lora" }
     & $py tools\download_models.py --root $root @extra
     if ($LASTEXITCODE -ne 0) { throw "Model download failed. Run this again to resume." }
   } else { Write-Host "  skipped. Run this again when you have a token." }

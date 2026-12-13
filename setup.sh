@@ -9,7 +9,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE"
 SKIP_MODELS=0; LORA="--no-lora"
-for a in "$@"; do case "$a" in --skip-models) SKIP_MODELS=1;; --with-lora) LORA="";; esac; done
+for a in "$@"; do case "$a" in --skip-models) SKIP_MODELS=1;; --with-lora) LORA="--with-lora";; esac; done
 
 # The exact versions this was tested with
 COMFY_URL="https://github.com/comfyanonymous/ComfyUI.git";        COMFY_SHA="c21722a1c0b596629d055ac5f55490f42859ecdb"
@@ -38,8 +38,14 @@ fi
 [ -x "$UV" ] || die "Could not install uv."
 
 say "2/5  ComfyUI and the GGUF node (pinned, tested versions)"
-fetch() {   # url sha dest
-  if [ -d "$3/.git" ]; then echo "  $3 already there"; return; fi
+MOVED=0
+fetch() {   # url sha dest   (a re-run, for example from update.sh, moves an existing copy to the pinned commit)
+  if [ -d "$3/.git" ]; then
+    if [ "$(git -C "$3" rev-parse HEAD 2>/dev/null)" = "$2" ]; then echo "  $3 already there"; return; fi
+    echo "  updating $3 to the tested version"
+    git -C "$3" fetch -q --depth 1 "$1" "$2" && git -C "$3" checkout -q -f FETCH_HEAD && MOVED=1 || die "Could not update $3. Check the internet connection."
+    return
+  fi
   mkdir -p "$3"; git -C "$3" init -q; git -C "$3" fetch -q --depth 1 "$1" "$2"; git -C "$3" checkout -q FETCH_HEAD
 }
 fetch "$COMFY_URL" "$COMFY_SHA" ComfyUI
@@ -47,7 +53,8 @@ fetch "$GGUF_URL" "$GGUF_SHA" ComfyUI/custom_nodes/ComfyUI-GGUF
 
 say "3/5  Python 3.12 environment"
 PY="$HERE/venv/bin/python"
-if [ -x "$PY" ] && "$PY" -c "import aiohttp, torch, gguf" 2>/dev/null; then echo "  already installed"
+if [ -x "$PY" ] && "$PY" -c "import aiohttp, torch, gguf" 2>/dev/null; then
+  if [ "$MOVED" = 1 ]; then echo "  refreshing ComfyUI's requirements"; "$UV" pip install --python "$PY" -r ComfyUI/requirements.txt "gguf>=0.19" aiohttp pillow; else echo "  already installed"; fi
 else
   rm -rf venv
   "$UV" venv --python 3.12 venv

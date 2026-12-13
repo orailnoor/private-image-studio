@@ -12,6 +12,7 @@ from aiohttp import web
 from . import __version__, validate
 from .backend import Backend
 from .jobs import JobManager, QueueFull
+from .models_setup import Downloader, SetupError
 from .security import Security
 from .store import Store
 
@@ -58,7 +59,8 @@ def make_app(cfg) -> web.Application:
         store = Store(cfg.output)
         backend = Backend(cfg, session)
         jobs = JobManager(cfg, backend, store)
-        app[STUDIO] = {"session": session, "store": store, "backend": backend, "jobs": jobs}
+        app[STUDIO] = {"session": session, "store": store, "backend": backend, "jobs": jobs,
+                       "setup": Downloader(cfg, on_finished=after_download)}
         app[TASKS] = [asyncio.create_task(c) for c in (
             backend.start(), backend.watchdog(), backend.ws_loop(jobs.on_progress), jobs.worker(), janitor(store, jobs))]
 
@@ -79,6 +81,7 @@ def make_app(cfg) -> web.Application:
         for t in app[TASKS]:
             t.cancel()
         await asyncio.gather(*app[TASKS], return_exceptions=True)
+        await studio["setup"].close()
         cur = studio["jobs"].current
         if cur and cur.prompt_id:
             await studio["backend"].interrupt(cur.prompt_id)
@@ -87,6 +90,17 @@ def make_app(cfg) -> web.Application:
 
     def S():
         return app[STUDIO]
+
+    async def after_download():
+        """New model files exist: let ComfyUI see them (restart it if it is ours and still does not)."""
+        b = S()["backend"]
+        if b.state != "ready":
+            return
+        await b.discover()
+        if b.blocking and b.owned and not S()["jobs"].current:
+            log.info("restarting ComfyUI so that it sees the new model files")
+            await b.stop_proc()
+            asyncio.create_task(b.start())
 
     async def read_json(request):
         try:
@@ -133,6 +147,24 @@ def make_app(cfg) -> web.Application:
             return err("ComfyUI is not ready yet.", 409)
         await b.discover()
         return web.json_response({"ok": True, "blocking": b.blocking, "warnings": b.warnings})
+
+    # ------------------------------------------------- first-run model download
+    async def setup_state(request):
+        return web.json_response(S()["setup"].public())
+
+    async def setup_download(request):
+        body = await read_json(request)
+        if not isinstance(body, dict):
+            return err("The request body must be a JSON object")
+        try:
+            await S()["setup"].start(body.get("token"), body.get("accepted"))
+        except SetupError as e:
+            return err(str(e), e.status)
+        return web.json_response(S()["setup"].public(), status=202)
+
+    async def setup_cancel(request):
+        await S()["setup"].cancel()
+        return web.json_response({"ok": True})
 
     # ----------------------------------------------------------------- jobs
     async def create_job(request):
@@ -202,6 +234,7 @@ def make_app(cfg) -> web.Application:
         web.get("/", index), web.get("/healthz", healthz),
         web.post("/login", sec.login), web.post("/logout", sec.logout),
         web.get("/api/status", status), web.post("/api/backend/restart", restart_backend), web.post("/api/backend/recheck", recheck_backend),
+        web.get("/api/setup", setup_state), web.post("/api/setup/download", setup_download), web.post("/api/setup/cancel", setup_cancel),
         web.get("/api/jobs", list_jobs), web.post("/api/jobs", create_job),
         web.get("/api/jobs/{id}", get_job), web.post("/api/jobs/{id}/cancel", cancel_job),
         web.get("/api/history", history), web.delete("/api/history/{name}", delete_image),

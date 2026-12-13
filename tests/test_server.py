@@ -1,10 +1,13 @@
 """End-to-end tests: the real app against a fake ComfyUI."""
 import asyncio
 import base64
+import json
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -447,6 +450,121 @@ class ThumbnailFallbackTests(Harness):
         r = await self.api("GET", f"/thumbs/{name}")
         self.assertEqual(r.status, 200)
         self.assertTrue(r.headers["Content-Type"].startswith("image/jpeg"))
+
+
+TOKEN = "hf_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6"      # looks real, is not
+
+# A stand-in for tools/download_models.py: reads the token from stdin, reports on what it saw, and plays one scenario.
+STUB = r"""
+import json, os, sys, time
+mode = sys.argv[1]
+tok = sys.stdin.readline().strip()
+open(os.path.join(sys.argv[2], "stub-saw.json"), "w").write(json.dumps({"argv": sys.argv, "env": dict(os.environ), "token_len": len(tok)}))
+def ev(**k): print(json.dumps(k), flush=True)
+if mode == "bad":
+    ev(event="error", message="Hugging Face refused the request: token " + tok + " is not allowed"); sys.exit(1)
+ev(event="plan", files=[{"name": "a.gguf", "total": 100}, {"name": "b.safetensors", "total": 300}])
+for name, total in (("a.gguf", 100), ("b.safetensors", 300)):
+    for done in (total // 2, total):
+        ev(event="progress", name=name, done=done, total=total)
+        if mode == "slow": time.sleep(30)
+    ev(event="verify", name=name); ev(event="file_done", name=name)
+ev(event="done")
+"""
+
+
+class DownloadTests(Harness):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.dl = self.client.app[STUDIO]["setup"]
+
+    def stub(self, mode):
+        self.dl.cmd = [sys.executable, "-c", STUB, mode, str(self.root)]
+
+    async def post(self, **body):
+        return await self.api("POST", "/api/setup/download", json=body)
+
+    async def finished(self, timeout=10):
+        async def check():
+            return (await (await self.api("GET", "/api/setup")).json())["state"] not in ("running", "idle")
+        await self.until(check, timeout, "the download never finished")
+        return await (await self.api("GET", "/api/setup")).json()
+
+    async def test_needs_the_licence_box_and_a_token_that_looks_like_one(self):
+        self.stub("ok")
+        for body in ({"token": TOKEN}, {"token": TOKEN, "accepted": "yes"}, {"accepted": True},
+                     {"token": "abc", "accepted": True}, {"token": "hf_ has spaces in it and is long enough", "accepted": True},
+                     {"token": 12345, "accepted": True}):
+            r = await self.post(**body)
+            self.assertEqual(r.status, 400, body)
+        r = await self.api("POST", "/api/setup/download", data=b"not json", headers={"Content-Type": "application/json"})
+        self.assertEqual(r.status, 400)
+        self.assertEqual((await (await self.api("GET", "/api/setup")).json())["state"], "idle")
+
+    async def test_progress_then_done_and_the_app_rechecks_the_models(self):
+        self.fake.no_models = True
+        await self.api("POST", "/api/backend/recheck")
+        self.assertTrue((await self.status())["blocking"])
+        self.fake.no_models = False                       # as if the files had just arrived
+        self.stub("ok")
+        r = await self.post(token=TOKEN, accepted=True)
+        self.assertEqual(r.status, 202)
+        view = await self.finished()
+        self.assertEqual(view["state"], "done", view)
+        self.assertEqual((view["done"], view["total"]), (400, 400))
+        self.assertEqual([f["state"] for f in view["files"]], ["done", "done"])
+        self.assertFalse((await self.status())["blocking"])
+
+    async def test_a_second_download_is_refused_and_cancel_stops_the_first(self):
+        self.stub("slow")
+        self.assertEqual((await self.post(token=TOKEN, accepted=True)).status, 202)
+        await self.until(lambda: self.dl.files, 5, "no progress seen")
+        self.assertEqual((await self.post(token=TOKEN, accepted=True)).status, 409)
+        proc = self.dl.proc
+        await self.api("POST", "/api/setup/cancel")
+        view = await self.finished()
+        self.assertEqual(view["state"], "cancelled")
+        self.assertIsNotNone(proc.returncode)             # the downloader process is gone
+
+    async def test_the_token_goes_in_on_stdin_only_and_never_comes_back(self):
+        self.stub("ok")
+        view = await (await self.post(token=TOKEN, accepted=True)).json()
+        self.assertNotIn(TOKEN, json.dumps(view))
+        await self.finished()
+        saw = json.loads((self.root / "stub-saw.json").read_text())
+        self.assertEqual(saw["token_len"], len(TOKEN))                # it arrived on stdin ...
+        self.assertNotIn(TOKEN, json.dumps(saw["argv"]))              # ... not on the command line ...
+        self.assertNotIn(TOKEN, json.dumps(saw["env"]))               # ... and not in the environment
+        self.assertNotIn("HF_TOKEN", saw["env"])
+        self.assertNotIn(TOKEN, json.dumps(await (await self.api("GET", "/api/setup")).json()))
+        self.assertNotIn(TOKEN, json.dumps(await self.status()))
+
+    async def test_errors_are_shown_with_any_token_in_them_hidden(self):
+        self.stub("bad")
+        await self.post(token=TOKEN, accepted=True)
+        view = await self.finished()
+        self.assertEqual(view["state"], "error")
+        self.assertIn("refused", view["message"])
+        self.assertNotIn(TOKEN, json.dumps(view))
+        self.stub("ok")                                   # and it can simply be tried again
+        self.assertEqual((await self.post(token=TOKEN, accepted=True)).status, 202)
+        self.assertEqual((await self.finished())["state"], "done")
+
+    async def test_refuses_when_there_is_not_enough_disk(self):
+        self.stub("ok")
+        with mock.patch("image_studio.models_setup.shutil.disk_usage", return_value=mock.Mock(free=3_000_000_000)):
+            r = await self.post(token=TOKEN, accepted=True)
+        self.assertEqual(r.status, 507)
+        self.assertIn("free disk", (await r.json())["error"])
+
+
+class DownloadAuthTests(Harness):
+    token = "a long passphrase for the tests"
+
+    async def test_download_endpoints_are_behind_the_password(self):
+        for method, path in (("GET", "/api/setup"), ("POST", "/api/setup/download"), ("POST", "/api/setup/cancel")):
+            r = await self.client.request(method, path, json={})
+            self.assertEqual(r.status, 401, path)
 
 
 if __name__ == "__main__":
