@@ -14,7 +14,7 @@ Two options exist for the app, which runs this script for its "download the mode
   --token-stdin   read the token from the first line of standard input (so it is not in the environment either)
   --json          print one JSON object per line (plan, progress, verify, file_done, done, error) instead of text
 """
-import argparse, hashlib, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+import argparse, hashlib, json, os, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 CHUNK = 256 * 1024 * 1024
@@ -94,9 +94,21 @@ def piece(tok, url, start, end, part, tick=None):
     return r.stdout.strip(), r.stderr.strip()
 
 
+def drop(p):
+    """Delete a file if possible. On Windows a .part file can stay locked for a moment by a curl that is still exiting."""
+    for _ in range(10):
+        try:
+            if p.exists():
+                p.unlink()
+            return
+        except PermissionError:
+            time.sleep(1)
+
+
 def fetch(tok, repo, path, dest, total, oid):
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = Path(str(dest) + ".part")
+    drop(part)
     url = f"https://huggingface.co/{repo}/resolve/main/{path}"
     log("FILE", dest.name, f"{total / 1e9:.2f} GB")
     while True:
@@ -126,7 +138,7 @@ def fetch(tok, repo, path, dest, total, oid):
             die("Hugging Face refused the download. Check the token and that you accepted the licence on both model pages.")
         else:
             log(f"  retry (http {code or '-'}) {err[:80]}"); time.sleep(5)
-        if part.exists(): part.unlink()
+        drop(part)
 
 
 def main():
@@ -141,6 +153,9 @@ def main():
     a = ap.parse_args()
     JSON = a.json
     m = Path(a.root).expanduser() / "ComfyUI" / "models"
+    if not shutil.which("curl"):
+        die("curl was not found. It is built into Windows 10 (version 1803) and newer, macOS and most Linux systems; "
+            "install it, then run this again.")
     tok = token(a.token_stdin)
     jobs = [(GGUF, f"Ideogram-4.6-dev-{a.quant}.gguf", m / "unet" / f"Ideogram-4.6-dev-{a.quant}.gguf"),
             (COMFY, "text_encoders/qwen3vl_8b_int8_convrot.safetensors", m / "text_encoders" / "qwen3vl_8b_int8_convrot.safetensors"),

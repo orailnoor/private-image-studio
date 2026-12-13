@@ -65,10 +65,13 @@ class Backend:
         try:
             if logfile.exists() and logfile.stat().st_size > 10 * 1024 * 1024:
                 os.replace(logfile, logfile.with_name("comfyui.log.1"))
+        except OSError:
+            pass                    # on Windows the old log can still be locked by a ComfyUI that is shutting down
+        try:
             if self.log_fh:
                 self.log_fh.close()
             self.log_fh = open(logfile, "ab")
-            env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="1")
+            env = dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK="1", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
             args = [self.python_exe(), "main.py", "--listen", "127.0.0.1", "--port", str(self.cfg.comfy_port)]
             if self.cfg.use_cpu:
                 args.append("--cpu")

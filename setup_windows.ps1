@@ -8,9 +8,15 @@
 # Safe to run again: it only does what is still missing.
 param([switch]$SkipModels, [switch]$WithLora, [switch]$Cpu, [switch]$Cuda, [string]$ModelsFrom = "")
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"   # the progress bar makes downloads many times slower in Windows PowerShell 5.1
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $root = $PSScriptRoot
 Set-Location $root
 function Say($m) { Write-Host ""; Write-Host $m -ForegroundColor Cyan }
+# Run a native program quietly and return its exit code. Windows PowerShell 5.1 turns redirected stderr into an error
+# that stops the script when $ErrorActionPreference is "Stop", so it is relaxed just for this call.
+function Quiet([scriptblock]$cmd) { $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"; try { & $cmd 2>&1 | Out-Null; return $LASTEXITCODE } finally { $ErrorActionPreference = $old } }
+function Output([scriptblock]$cmd) { $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"; try { return (& $cmd 2>$null) } finally { $ErrorActionPreference = $old } }
 $ComfyUrl = "https://github.com/comfyanonymous/ComfyUI";  $ComfySha = "c21722a1c0b596629d055ac5f55490f42859ecdb"
 $GgufUrl  = "https://github.com/molbal/ComfyUI-GGUF";     $GgufSha  = "81f36548bbe866dbf30053ff8fac6f8a49ccaa2c"
 if ($root -match "OneDrive") { Write-Warning "This folder is inside OneDrive. OneDrive will try to sync gigabytes of model files; a folder outside it (for example C:\PrivateImageStudio) is better." }
@@ -24,10 +30,16 @@ $nv = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Wh
 if ($Cuda) { $mode = "cuda" } elseif ($Cpu) { $mode = "cpu" } elseif ($nv.Count -gt 0) { $mode = "cuda" } else { $mode = "cpu" }
 if ($mode -eq "cpu") {
   Write-Host "No NVIDIA GPU found (or -Cpu given): using the CPU. It works but is slow, many minutes per image." -ForegroundColor Yellow
-  "cpu" | Out-File -Encoding ascii ".cpu-mode"
 } else {
-  if (Test-Path ".cpu-mode") { Remove-Item ".cpu-mode" }
-  Write-Host ("NVIDIA GPU found: " + $nv[0].Name)
+  $gpuName = if ($nv.Count -gt 0) { $nv[0].Name } else { "(not detected, -Cuda given)" }
+  Write-Host ("NVIDIA GPU: " + $gpuName)
+  $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+  if ($smi) {
+    $info = Output { nvidia-smi --query-gpu=driver_version,memory.total --format=csv,noheader }
+    if ($info) { Write-Host ("  driver, video memory: " + (@($info)[0])) }
+  } else {
+    Write-Warning "nvidia-smi was not found, so the NVIDIA driver may be missing or very old. If setup falls back to the CPU, install the latest driver from nvidia.com and run setup again."
+  }
 }
 
 Say "1/5  Python tools"
@@ -48,10 +60,10 @@ Say "2/5  ComfyUI and the GGUF node (pinned, tested versions)"
 $hasGit = [bool](Get-Command git -ErrorAction SilentlyContinue)
 function Fetch($url, $sha, $dest) {
   if ((Test-Path (Join-Path $dest ".git")) -and $hasGit) {
-    if ((git -C $dest rev-parse HEAD 2>$null) -eq $sha) { Write-Host "  $dest already there"; return }
+    if ((Output { git -C $dest rev-parse HEAD }) -eq $sha) { Write-Host "  $dest already there"; return }
     Write-Host "  updating $dest to the tested version"
-    git -C $dest fetch -q --depth 1 "$url.git" $sha; git -C $dest checkout -q -f FETCH_HEAD
-    if ($LASTEXITCODE -ne 0) { throw "Could not update $dest. Check the internet connection." }
+    $rc = Quiet { git -C $dest fetch -q --depth 1 "$url.git" $sha }; if ($rc -eq 0) { $rc = Quiet { git -C $dest checkout -q -f FETCH_HEAD } }
+    if ($rc -ne 0) { throw "Could not update $dest. Check the internet connection." }
     return
   }
   if ((Test-Path (Join-Path $dest ".git")) -or (Test-Path (Join-Path $dest ".fetched-$sha"))) { Write-Host "  $dest already there"; return }
@@ -60,7 +72,8 @@ function Fetch($url, $sha, $dest) {
   if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
   if ($hasGit) {
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    git -C $dest init -q; git -C $dest fetch -q --depth 1 "$url.git" $sha; git -C $dest checkout -q FETCH_HEAD
+    $rc = Quiet { git -C $dest init -q }; if ($rc -eq 0) { $rc = Quiet { git -C $dest fetch -q --depth 1 "$url.git" $sha } }; if ($rc -eq 0) { $rc = Quiet { git -C $dest checkout -q FETCH_HEAD } }
+    if ($rc -ne 0) { throw "Could not download $url. Check the internet connection and run setup again." }
   } else {
     Write-Host "  git not installed: downloading $dest as a zip instead"
     $zip = Join-Path $root ".tools\dl.zip"; $tmp = Join-Path $root ".tools\unzip"
@@ -80,19 +93,40 @@ Fetch $GgufUrl $GgufSha "ComfyUI\custom_nodes\ComfyUI-GGUF"
 
 Say "3/5  Python 3.12 environment ($mode build of PyTorch)"
 $py = Join-Path $root "venv\Scripts\python.exe"
-$ok = $false
-if (Test-Path $py) { & $py -c "import aiohttp, torch, gguf" 2>$null; $ok = ($LASTEXITCODE -eq 0) }
-if ($ok) { Write-Host "  already installed" } else {
+# prints the GPU name and exits 0 only if PyTorch can really run a calculation on the NVIDIA card
+$gpuTest = "import torch,sys; ok=torch.cuda.is_available(); x=(torch.ones(2,device='cuda')*2).sum().item() if ok else 0; print(torch.cuda.get_device_name(0) if ok else 'none'); sys.exit(0 if x==4 else 1)"
+function GpuWorks { (Quiet { & $py -c $gpuTest }) -eq 0 }
+function InstallTorch($index) {
+  # uv output goes to the screen (Out-Host) so the only thing this function returns is $true or $false
+  if ($index) { & $uv pip install --python $py --reinstall-package torch --reinstall-package torchvision --reinstall-package torchaudio torch torchvision torchaudio --index-url "https://download.pytorch.org/whl/$index" | Out-Host }
+  else { & $uv pip install --python $py --reinstall-package torch --reinstall-package torchvision --reinstall-package torchaudio torch torchvision torchaudio | Out-Host }   # the PyPI build for Windows is CPU-only
+  return ($LASTEXITCODE -eq 0)
+}
+$ok = (Test-Path $py) -and ((Quiet { & $py -c "import aiohttp, torch, gguf" }) -eq 0)
+if (-not $ok) {
   if (Test-Path "venv") { Remove-Item -Recurse -Force "venv" }
   & $uv venv --python 3.12 venv
   if ($LASTEXITCODE -ne 0) { throw "Could not create the Python environment." }
-  if ($mode -eq "cuda") {
-    # cu128 matches current NVIDIA drivers; change the index if pytorch.org recommends another for your card
-    & $uv pip install --python $py torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
-  } else {
-    & $uv pip install --python $py torch torchvision torchaudio   # the PyPI build for Windows is already CPU-only
+}
+if ($mode -eq "cuda" -and -not ($ok -and (GpuWorks))) {
+  # cu128 needs a recent driver (R570+) and covers RTX 20xx and newer; cu126 also covers older cards (GTX 10xx) and drivers
+  $works = $false
+  foreach ($index in "cu128", "cu126") {
+    Write-Host "  installing the CUDA build of PyTorch ($index)..."
+    if ((InstallTorch $index) -and (GpuWorks)) { $works = $true; break }
+    Write-Host "  the $index build cannot use this graphics card" -ForegroundColor Yellow
   }
-  if ($LASTEXITCODE -ne 0) { throw "PyTorch install failed." }
+  if (-not $works) {
+    Write-Warning "PyTorch could not use the NVIDIA card (driver too old, or the card is not supported). Falling back to the CPU, which is slow. Updating the NVIDIA driver and running setup again may fix this."
+    $mode = "cpu"
+    if (-not (InstallTorch $null)) { throw "PyTorch install failed." }
+  }
+} elseif (-not $ok) {
+  if (-not (InstallTorch $null)) { throw "PyTorch install failed." }
+}
+if ($mode -eq "cuda") { Write-Host ("  GPU check passed: " + (@(Output { & $py -c $gpuTest }))[0]) }
+if ($mode -eq "cpu") { "cpu" | Out-File -Encoding ascii ".cpu-mode" } elseif (Test-Path ".cpu-mode") { Remove-Item -Force ".cpu-mode" }
+if (-not $ok) {
   & $uv pip install --python $py -r ComfyUI\requirements.txt "gguf>=0.19" aiohttp pillow
   if ($LASTEXITCODE -ne 0) { throw "Installing the ComfyUI requirements failed." }
 }
@@ -109,10 +143,12 @@ if ($ModelsFrom) {
   Write-Host "  using model files in place from $ModelsFrom (nothing is copied)"
 }
 function Have($rel) { (Test-Path "$m\$rel") -or ($ModelsFrom -and (Test-Path (Join-Path $ModelsFrom (Split-Path $rel -Leaf)))) }
+$freeGB = [math]::Floor((Get-PSDrive -Name ((Get-Item $root).PSDrive.Name)).Free / 1GB)
 $have = (Have "unet\Ideogram-4.6-dev-Q4_K_M.gguf") -and (Have "text_encoders\qwen3vl_8b_int8_convrot.safetensors") -and (Have "vae\flux2-vae.safetensors")
 if ($have) { Write-Host "  all three model files are present" }
 elseif ($SkipModels) { Write-Host "  skipped (put the files in $m\unet, text_encoders and vae, or run this again later)" }
 else {
+  if ($freeGB -lt 20) { Write-Warning "Only $freeGB GB free on this drive; the model files need about 17 GB." }
   $tokenFile = Join-Path $env:USERPROFILE ".cache\huggingface\token"
   if (-not $env:HF_TOKEN -and -not (Test-Path $tokenFile)) {
     Write-Host "  The model files are gated on Hugging Face. Before continuing:"

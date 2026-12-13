@@ -1,6 +1,7 @@
-# Update Private Image Studio (Windows). UNTESTED on real Windows.  Run through update.bat.
+# Update Private Image Studio (Windows).  Run through update.bat.
 # Downloads the newest code, moves ComfyUI to the tested version, refreshes packages. Images and model files are not touched.
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 $root = $PSScriptRoot; Set-Location $root
 function Say($m) { Write-Host ""; Write-Host $m -ForegroundColor Cyan }
 if (-not (Test-Path "image_studio\__main__.py")) { throw "Run this from the Private Image Studio folder." }

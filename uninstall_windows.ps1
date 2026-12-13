@@ -1,14 +1,15 @@
-# Remove what setup installed inside this folder (Windows), after showing what and asking. UNTESTED on real Windows.  Run through uninstall.bat.
+# Remove what setup installed inside this folder (Windows), after showing what and asking.  Run through uninstall.bat.
 #   -KeepModels   keep ComfyUI\models        -Images   also delete your images        -Yes   do not ask
 param([switch]$KeepModels, [switch]$Images, [switch]$Yes)
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 $root = $PSScriptRoot; Set-Location $root
 function Say($m) { Write-Host ""; Write-Host $m -ForegroundColor Cyan }
 if (-not (Test-Path "image_studio\__main__.py")) { throw "Run this from the Private Image Studio folder." }
 $port = if ($env:IMAGE_STUDIO_PORT) { $env:IMAGE_STUDIO_PORT } else { "7860" }
 try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$port/healthz" | Out-Null; throw "RUNNING" } catch { if ($_.Exception.Message -eq "RUNNING") { throw "Private Image Studio seems to be running. Close it first, then run this again." } }
 function Size($p) { $b = (Get-ChildItem -Recurse -Force $p -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum; if ($b -ge 1GB) { "{0:N1} GB" -f ($b / 1GB) } else { "{0:N0} MB" -f ($b / 1MB) } }
-$out = if ($env:IMAGE_STUDIO_OUTPUT) { $env:IMAGE_STUDIO_OUTPUT } else { Join-Path ([Environment]::GetFolderPath("MyPictures")) "PrivateImageStudio" }
+$out = if ($env:IMAGE_STUDIO_OUTPUT) { $env:IMAGE_STUDIO_OUTPUT } else { Join-Path $env:USERPROFILE "Pictures\PrivateImageStudio" }   # the same default folder the app uses
 $task = Get-ScheduledTask -TaskName "Private Image Studio" -ErrorAction SilentlyContinue
 Say "This will remove, inside ${root}:"
 foreach ($d in "venv", ".tools") { if (Test-Path $d) { "  {0,-20} {1}" -f $d, (Size $d) } }

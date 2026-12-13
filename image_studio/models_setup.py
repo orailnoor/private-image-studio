@@ -97,6 +97,7 @@ class Downloader:
                              f"{free / 1e9:.0f} GB are free.", 507)
         self.state, self.message, self.files, self.started, self._cancelled = "running", "Starting…", [], time.time(), False
         env = {k: v for k, v in os.environ.items() if k not in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN")}
+        env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")   # the progress lines are read as UTF-8 on every platform
         try:
             self.proc = await asyncio.create_subprocess_exec(
                 *argv, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,

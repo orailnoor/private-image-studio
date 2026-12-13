@@ -16,7 +16,7 @@ def main(argv=None):
     cfg = config.parse(argv)
     handlers = [logging.StreamHandler()]
     if cfg.log_file:
-        handlers.append(logging.handlers.RotatingFileHandler(cfg.log_file, maxBytes=5_000_000, backupCount=3))
+        handlers.append(logging.handlers.RotatingFileHandler(cfg.log_file, maxBytes=5_000_000, backupCount=3, encoding="utf-8"))
     logging.basicConfig(level=logging.INFO, handlers=handlers, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     url = f"http://{'127.0.0.1' if cfg.host in ('0.0.0.0', '::') else cfg.host}:{cfg.port}"
     print(f"Private Image Studio {__version__} on {url}  ({'password required' if cfg.token else 'no password, local only'})  Ctrl+C to stop", flush=True)
